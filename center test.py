@@ -1,0 +1,165 @@
+from machine import Pin, SPI
+import framebuf
+import time
+SCK  =  10
+MOSI =  11
+RST  =  12
+CS   =  13
+DC   =  14
+
+class OLED_1inch54(framebuf.FrameBuffer):
+    
+    def __init__(self):
+        
+        self.width = 128
+        self.height = 64
+        self.white = 0xffff
+        self.black = 0x0000
+        
+        self.cs = Pin(CS, Pin.OUT)
+        self.rst = Pin(RST, Pin.OUT)
+        self.dc = Pin(DC, Pin.OUT)
+        
+        self.spi = SPI(1,10000_000,polarity=0, phase=0,sck=Pin(SCK),mosi=Pin(MOSI),miso=None)
+        self.dc(1)
+        self.buffer = bytearray(self.height * self.width // 8)
+        super().__init__(self.buffer, self.width, self.height, framebuf.MONO_VLSB)
+        self.init_display()
+        
+    def write_cmd(self, cmd):
+        self.cs(1)
+        self.dc(0)
+        self.cs(0)
+        self.spi.write(bytearray([cmd]))
+        self.cs(1)
+
+    def write_data(self, buf):
+        self.cs(1)
+        self.dc(1)
+        self.cs(0)
+        self.spi.write(bytearray([buf]))
+        self.cs(1)
+
+    def init_display(self):
+        """Initialize dispaly"""  
+        self.rst(1)
+        time.sleep(0.001)
+        self.rst(0)
+        time.sleep(0.01)
+        self.rst(1)
+        
+        self.write_cmd(0xAE)# Turn off the display
+
+        self.write_cmd(0x00)# Set low column address
+        self.write_cmd(0x10)# Set high column address
+    
+        self.write_cmd(0x20)# Set memory addressing mode
+        self.write_cmd(0x00)# Horizontal addressing mode
+        
+        self.write_cmd(0xC8)# Set COM scan direction
+        self.write_cmd(0xA6)# Set normal/inverse display
+        
+        self.write_cmd(0xA8)# Set multiplex ratio
+        self.write_cmd(0x3F)# Set ratio to 63
+        
+        self.write_cmd(0xD3)# Set display offset
+        self.write_cmd(0x00)# Offset value is 0
+    
+        self.write_cmd(0xD5)# Set display clock divide ratio/oscillator frequency
+        self.write_cmd(0x80)# Default divide ratio
+    
+        self.write_cmd(0xD9)# Set pre-charge period
+        self.write_cmd(0x22)# Default value
+    
+        self.write_cmd(0xDA)# Set COM pin configuration
+        self.write_cmd(0x12)# Default configuration
+    
+        self.write_cmd(0xDB)# Set VCOMH
+        self.write_cmd(0x40)# Default value
+        
+        self.write_cmd(0xA1)# Set segment remap
+        self.write_cmd(0xAF)# Turn on the display
+
+    def show(self):
+        for page in range(0,8):
+            self.write_cmd(0xb0 + page)
+            self.write_cmd(0x04)
+            self.write_cmd(0x00)
+            self.dc(1)
+            for num in range(0,128):
+                self.write_data(self.buffer[page*128+num])
+                
+    def single_line(self,s,y=27):
+        
+        for i in range(len(s)):
+            x_pos = 59-i*4
+            self.fill_rect(0,y,128,8,self.black)
+            self.text(s[:i+1],x_pos,y,self.white)
+            self.show()
+            time.sleep(0.01)
+    
+    def multi_line(self,s):
+        
+        s=s.split()
+        l=""
+        l1=[]
+        for i in range(len(s)):
+            l+=s[i]
+            l+=" "
+            
+            if(len(l)+(len(s[i+1]) if i+1<len(s) else 0)>16):
+                l=l[:-1]
+                l1.append(l)
+                l=""
+                
+            elif i==len(s)-1:
+                l=l[:-1]
+                l1.append(l)
+            
+        if len(l1) % 2 == 1:
+            #self.multi_line_write_odd(l1)
+            y_center = 27
+        else:
+            y_center = 31
+            
+        y_val=len(l1)//2
+        for i in range(len(l1)):
+            self.single_line(l1[i],y_center-(8*(y_val-i)))
+        
+            
+    def write_center(self,s):
+        
+        s=str(s)
+        
+        if len(s) < 17:
+            self.single_line(s)
+        
+        elif len(s) > 128:
+            print("String too long")
+            
+        else:
+            self.multi_line(s)
+            
+            
+    def blink_text(self,s):
+        
+        s=str(s)
+        
+        while True:
+            self.text(s,0,2,self.white)
+            self.show()
+            time.sleep(0.4)
+            self.text(s,0,2,self.black)
+            self.show()
+            time.sleep(0.4)
+            
+q = ["Haaave you met Madhup?","Do you think he is cute?","Do you like his company?",
+             "Do you like-like him?","Would you still like him if he was a worm?",
+             "Do you want to go on a date-date with him?"]
+
+
+o = OLED_1inch54()
+
+o.write_center(q[5])
+
+o.show()
