@@ -146,10 +146,10 @@ class OLED_1inch54(framebuf.FrameBuffer):
         s=str(s)
         
         while True:
-            self.text(s,0,2,self.white)
+            self.text(s,16,31,self.white)
             self.show()
             time.sleep(0.4)
-            self.text(s,0,2,self.black)
+            self.text(s,16,31,self.black)
             self.show()
             time.sleep(0.4)
             

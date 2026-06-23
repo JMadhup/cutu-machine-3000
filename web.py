@@ -1,6 +1,10 @@
 import network
 import socket
+from center_test import OLED_1inch54
 
+o = OLED_1inch54()
+o.fill(o.black)
+o.show()
 # --- Your functions ---
 def on_yes():
     print("Yes pressed!")
@@ -11,7 +15,11 @@ def on_no():
     # e.g. update OLED, toggle GPIO, etc.
     
 def on_next():
+    o.start = True
     print("Next pressed!")
+    
+def on_open():
+    o.blink_text("Press 'NEXT'")
 
 # --- Read your HTML file ---
 with open('index.html', 'r') as f:
@@ -23,7 +31,11 @@ wlan.active(True)
 wlan.connect('AIC CO-WORKING-1', 'AIC@2026')
 while not wlan.isconnected():
     print("wating for connection")
-print('IP:', wlan.ifconfig()[0])
+#print('IP:', wlan.ifconfig()[0])
+ip = wlan.ifconfig()[0]
+s="Enter the following IP address: "+str(ip)
+o.write_center(s)
+o.show()
 
 # --- Web server ---
 addr = socket.getaddrinfo('0.0.0.0', 80)[0][-1]
@@ -51,8 +63,12 @@ while True:
         print("Next pressed!")
         conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
 
-    else:
-        # Serve the main page
-        conn.send('HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n' + html)
+    elif path == '/' or path == '/index.html':
+    # Ignore browser prefetch/speculative requests
+        if 'Purpose: prefetch' in request or 'Sec-Purpose: prefetch' in request:
+            conn.send('HTTP/1.1 204 No Content\r\n\r\n')
+        else:
+            conn.send('HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n' + html)
+            on_open()
 
     conn.close()
