@@ -1,11 +1,29 @@
 from machine import Pin, SPI
 import framebuf
 import time
+import network
+import socket
+
 SCK  =  10
 MOSI =  11
 RST  =  12
 CS   =  13
 DC   =  14
+SSID = "Juneja"
+PWD = "home@4321"
+
+q = ["Haaave you met Madhup?","Do you think he is cute?","Do you like his company?",
+             "Do you like-like him?","Would you still like him if he was a worm?",
+             "Do you want to go on a date-date with him?"]
+
+n1 = ["Didn't know you were this forgetful", "Let me remind you", "Madhup is the guy who has been a lot on your mind lately","Now try again"]
+n2 = ["Oh,so you think he is extremely handsome", "Great"]
+n3 = ["Oh, so you LOVE his company", "Great"]
+n4 = ["Liar! Liar! Cutu pants on fire!","Try to be a little more true to yourself this time"]
+n5 = ["Heartless!","Try again with a little more feeling"]
+n6 = ["Resistance is futile!"]
+
+y = [1,1,1,1,"Awwwww","Text him the following password","Tere bina lagda na dil adiye, karke bahana koi mil adiye"]
 
 class OLED_1inch54(framebuf.FrameBuffer):
     
@@ -153,13 +171,100 @@ class OLED_1inch54(framebuf.FrameBuffer):
             self.show()
             time.sleep(0.4)
             
-q = ["Haaave you met Madhup?","Do you think he is cute?","Do you like his company?",
-             "Do you like-like him?","Would you still like him if he was a worm?",
-             "Do you want to go on a date-date with him?"]
-
-
 o = OLED_1inch54()
 
-o.write_center(q[5])
+def on_yes():
+    print("Yes pressed!")
+    
+def on_no():
+    print("No pressed!")
+    
+def on_next():
+    print("Next pressed!")
+    
+def on_first_next():
+    global s
+    o.fill(o.black)
+    print("Next pressed!")
+    o.show()
+    o.write_center("Welcome to cutu-machine 3000")
+    while True:
+        conn, addr = s.accept()
+        request = conn.recv(1024).decode()
+    
+    # Extract the path from the HTTP request
+        path = request.split(' ')[1] if ' ' in request else '/'
+        if path == '/yes':
+            on_yes()
+            conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
+            
+        elif path == '/no':
+            on_no()
+            conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
+        
+        elif path == '/next':
+            on_next()
+            conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
+            
+        conn.close()
+            
+def on_start():
+    o.fill(o.black)
+    o.write_center("Welcome to cutu-machine 3000")
+    time.sleep(1)
+    o.fill(o.black)
+    o.write_center("Press 'NEXT' to continue")
 
+# --- Read your HTML file ---
+with open('index.html', 'r') as f:
+    html = f.read()
+
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect(SSID,PWD)
+while not wlan.isconnected():
+    print("wating for connection")
+ip = wlan.ifconfig()[0]
+text="Enter the following IP address: "+str(ip)
+o.write_center(text)
 o.show()
+
+# --- Web server ---
+addr = socket.getaddrinfo('0.0.0.0', 80)[0][-1]
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(addr)
+s.listen(5)
+
+while True:
+    conn, addr = s.accept()
+    request = conn.recv(1024).decode()
+    
+    # Extract the path from the HTTP request
+    path = request.split(' ')[1] if ' ' in request else '/'
+
+    if path == '/yes':
+        on_yes()
+        conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
+
+    elif path == '/no':
+        on_no()
+        conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
+        
+    elif path == '/next':
+        on_first_next()
+        conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
+
+    elif path == '/' or path == '/index.html':
+    # Ignore browser prefetch/speculative requests
+        if 'Purpose: prefetch' in request or 'Sec-Purpose: prefetch' in request:
+            conn.send('HTTP/1.1 204 No Content\r\n\r\n')
+        else:
+            conn.send('HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n' + html)
+            on_start()
+
+    conn.close()
+
+o.write_center("Nahi ho paega")
+
+#o.show()
