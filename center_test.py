@@ -9,8 +9,10 @@ MOSI =  11
 RST  =  12
 CS   =  13
 DC   =  14
-SSID = "Juneja"
-PWD = "home@4321"
+#SSID = "Juneja"
+#PWD = "home@4321"
+
+NETWORKS = [("Airtel_TheDunphyHousehold","12345678"),("Juneja","home@4321")]
 
 q = ["Haaave you met Madhup?","Do you think he is cute?","Do you like his company?",
              "Do you like-like him?","Would you still like him if he was a worm?",
@@ -21,9 +23,12 @@ n2 = ["Oh,so you think he is extremely handsome", "Great"]
 n3 = ["Oh, so you LOVE his company", "Great"]
 n4 = ["Liar! Liar! Cutu pants on fire!","Try to be a little more true to yourself this time"]
 n5 = ["Heartless!","Try again with a little more feeling"]
-n6 = ["Resistance is futile!"]
+n6 = ["Resistance is futile!","Try again!"]
 
-y = [1,1,1,1,"Awwwww","Text him the following password","Tere bina lagda na dil adiye, karke bahana koi mil adiye"]
+y = [1,1,1,1,5,6]
+y5 = ["Awwwww","He would also still like you if you were a worm"]
+y6 = ["Yayayay","You will not regret this!","Text him the following password:","I was starting to think you would never ask. Ofcourse I will go out with you, dumbass"]
+step = 0
 
 class OLED_1inch54(framebuf.FrameBuffer):
     
@@ -135,7 +140,6 @@ class OLED_1inch54(framebuf.FrameBuffer):
                 l1.append(l)
             
         if len(l1) % 2 == 1:
-            #self.multi_line_write_odd(l1)
             y_center = 27
         else:
             y_center = 31
@@ -146,6 +150,9 @@ class OLED_1inch54(framebuf.FrameBuffer):
         
             
     def write_center(self,s):
+        
+        self.fill(self.black)
+        self.show()
         
         s=str(s)
         
@@ -161,39 +168,110 @@ class OLED_1inch54(framebuf.FrameBuffer):
             
     def blink_text(self,s):
         
+        self.fill(self.black)
+        self.show()
+        
         s=str(s)
         
         while True:
-            self.text(s,16,31,self.white)
+            self.text(s,30,31,self.white)
             self.show()
             time.sleep(0.4)
-            self.text(s,16,31,self.black)
+            self.text(s,30,31,self.black)
             self.show()
             time.sleep(0.4)
             
+    def show_heart(self):
+    
+        self.fill(self.black)
+    
+    # 11x10 pixel heart, centered at (64, 32)
+        heart_pixels = [
+            (1,0),(2,0),(4,0),(5,0),
+            (0,1),(3,1),(6,1),
+            (0,2),(6,2),
+            (0,3),(6,3),
+            (1,4),(5,4),
+            (2,5),(4,5),
+            (3,6)
+        ]
+    
+        ox, oy = 58, 27   # top-left origin to center the heart
+        for px, py in heart_pixels:
+            self.pixel(ox + px, oy + py, self.white)
+    
+        self.show()
+        time.sleep(2)
+    
 o = OLED_1inch54()
-
+    
 def on_yes():
-    print("Yes pressed!")
-    
+    global step,y
+    if step == 6:
+        o.blink_text("GAME OVER!")
+    if y[step]==1:
+        step+=1
+        o.show_heart()
+        o.write_center(q[step])
+    elif y[step]==5:
+        o.show_heart()
+        for i in y5:
+            o.write_center(i)
+            time.sleep(1.5)
+        step+=1   
+        o.write_center(q[step])
+    elif y[step]==6:
+        o.show_heart()
+        for i in y6:
+            o.write_center(i)
+            time.sleep(1.5)
+        step+=1
+         
 def on_no():
-    print("No pressed!")
-    
-def on_next():
-    print("Next pressed!")
+    global step,n1,n2,n3,n4,n5,n6,q
+    if step == 0:
+        for i in n1:
+            o.write_center(i)
+            time.sleep(1.5)
+        o.write_center(q[step])
+    elif step == 1:
+        for i in n2:
+            o.write_center(i)
+            time.sleep(1.5)
+        step+=1
+        o.write_center(q[step])
+    elif step == 2:
+        for i in n3:
+            o.write_center(i)
+            time.sleep(1.5)
+        step+=1
+        o.write_center(q[step])
+    elif step == 3:
+        for i in n4:
+            o.write_center(i)
+            time.sleep(1.5)
+        o.write_center(q[step])
+    elif step == 4:
+        for i in n5:
+            o.write_center(i)
+            time.sleep(1.5)
+        o.write_center(q[step])
+    elif step == 5:
+        for i in n6:
+            o.write_center(i)
+            time.sleep(1.5)
+        o.write_center(q[step])
     
 def on_first_next():
-    global s
+
     o.fill(o.black)
-    print("Next pressed!")
     o.show()
-    o.write_center("Welcome to cutu-machine 3000")
+    o.write_center(q[step])
     while True:
         conn, addr = s.accept()
         request = conn.recv(1024).decode()
-    
-    # Extract the path from the HTTP request
         path = request.split(' ')[1] if ' ' in request else '/'
+        
         if path == '/yes':
             on_yes()
             conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
@@ -203,17 +281,20 @@ def on_first_next():
             conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
         
         elif path == '/next':
-            on_next()
             conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
+            if step == 6:
+                o.blink_text("GAME OVER!")
+            else:
+                pass
             
         conn.close()
             
 def on_start():
     o.fill(o.black)
-    o.write_center("Welcome to cutu-machine 3000")
+    o.write_center("Welcome to the cutu-machine 3000")
     time.sleep(1)
     o.fill(o.black)
-    o.write_center("Press 'NEXT' to continue")
+    o.write_center("Press 'NEXT' to start the game")
 
 # --- Read your HTML file ---
 with open('index.html', 'r') as f:
@@ -221,12 +302,31 @@ with open('index.html', 'r') as f:
 
 wlan = network.WLAN(network.STA_IF)
 wlan.active(True)
-wlan.connect(SSID,PWD)
-while not wlan.isconnected():
-    print("wating for connection")
-ip = wlan.ifconfig()[0]
-text="Enter the following IP address: "+str(ip)
-o.write_center(text)
+connected = False
+
+for ssid,pwd in NETWORKS:
+    o.write_center("Connecting to network...")
+    wlan.connect(ssid,pwd)
+    
+    for _ in range(20):
+        if wlan.isconnected():
+            break
+        time.sleep(0.5)
+        
+    if wlan.isconnected():
+        connected = True
+        break
+    else:
+        wlan.disconnect()
+        time.sleep(1)
+        
+if connected:
+    ip = wlan.ifconfig()[0]
+    text="Enter the following IP address: "+str(ip)
+    o.write_center(text)
+    
+if not connected:
+    o.blink_text("Not in range")
 o.show()
 
 # --- Web server ---
@@ -239,21 +339,13 @@ s.listen(5)
 while True:
     conn, addr = s.accept()
     request = conn.recv(1024).decode()
-    
-    # Extract the path from the HTTP request
     path = request.split(' ')[1] if ' ' in request else '/'
 
-    if path == '/yes':
-        on_yes()
+    if path == '/next':
         conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
-
-    elif path == '/no':
-        on_no()
-        conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
-        
-    elif path == '/next':
+        conn.close()
         on_first_next()
-        conn.send('HTTP/1.1 200 OK\r\n\r\nOK')
+        
 
     elif path == '/' or path == '/index.html':
     # Ignore browser prefetch/speculative requests
@@ -264,7 +356,3 @@ while True:
             on_start()
 
     conn.close()
-
-o.write_center("Nahi ho paega")
-
-#o.show()
